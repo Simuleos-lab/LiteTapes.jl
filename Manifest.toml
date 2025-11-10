@@ -1,8 +1,8 @@
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.11.6"
+julia_version = "1.11.7"
 manifest_format = "2.0"
-project_hash = "2827339522389f0dbf84f3375d21cf2b2a76fa82"
+project_hash = "85459d9de8901c15ca80baaf7e9c492cf664a1dc"
 
 [[deps.Dates]]
 deps = ["Printf"]

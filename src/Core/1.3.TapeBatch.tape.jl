@@ -50,7 +50,31 @@ function tapebatch(
     name = replace(name, r"\.jsonl$" => "")
     name = string(name, ".jsonl")
     path = joinpath(parent.path, name)
-    bt = TapeBatch(parent, path, LiteBlobArray())
-    # add extras if need it
+    bt = TapeBatch(parent, path, LiteBlobArray{TapeBlob}())
+    # add extras if required
     return bt
 end
+
+tapebatch(tb::TapeBlob) = tb.parent
+
+## .- .- .. . .. . - - -  - . - .. --. .- -..- -
+# MARK: tabe base
+
+# function tape_push!(tb::TapeBatch, bl::TapeBlob)
+#     arr = __depot__(tb)
+#     lbl =  __depot__(bl)
+#     push!(arr, lbl)
+# end
+
+# function tape_getindex(tb::TapeBatch, k, ks...)
+#     arr = __depot__(tb)
+#     lbl = getindex(arr, k, ks...)
+#     bl = TapeBlob(tb, lbl)
+#     return bl
+# end
+
+# function tape_setindex!(tb::TapeBatch, bl::TapeBatch, k, ks...)
+#     arr = __depot__(tb)
+#     lbl =  __depot__(bl)
+#     setindex!(arr, lbl, k, ks...)
+# end
