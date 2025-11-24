@@ -11,29 +11,29 @@ function _read_jsonline(path::String)
     end
 end
 
-function _diskfile(bt::TapeBatch)
+function _diskfile(bt::LiteTapeSegment)
     return bt.path
 end
 
 # Return a new diskdepot object
-function _read_diskdepot(bt::TapeBatch)
+function _read_diskdepot(bt::LiteTapeSegment)
     # load jsonline
     return _read_jsonline(_diskfile(bt))
 end
 
 # Will unlink all blobs
 # that is, any ram work will be lost
-function _hardload_diskdepot!(bt::TapeBatch, doempty=true)
+function _hardload_diskdepot!(bt::LiteTapeSegment, doempty=true)
     _disk_batch = _read_jsonline(_diskfile(bt))
     isnothing(_disk_batch) && return
     doempty && empty!(bt)
     for dat in _disk_batch
-        tbl = TapeBlob(bt, dat)
-        LiteBlobs._lite_push!(tb, tbl)
+        tbl = LiteTapeRecord(bt, dat)
+        LiteRecords._lite_push!(bt, tbl)
     end
 end
 
-function _ondemand_hardload_diskdepot!(bt::TapeBatch)
+function _ondemand_hardload_diskdepot!(bt::LiteTapeSegment)
     println("_ondemand_hardload_diskdepot!")
     # check demand
     isempty(bt) || return

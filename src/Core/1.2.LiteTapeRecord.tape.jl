@@ -1,4 +1,4 @@
-# tapeblob
+# LiteTapeRecord
 # - one single entry point to disk
 #   - create -> push!(batch, blob) -> commit!(batch)
 # - load data on demand, no at obj construction
@@ -22,15 +22,15 @@
 # better reload that have duplications on runtime
 # objects are just views
 
-function tapeblob(
-        parent::TapeBatch, 
+function LiteTapeRecord(
+        parent::LiteTapeSegment, 
         objkey = string(uuid4())
     )
     
-    bl = TapeBlob(parent, LiteBlob())
+    bl = LiteTapeRecord(parent, LiteRecord())
 
-    # process __blobmeta__
-    mt = __blobmeta__!(bl)
+    # process __literecord_meta__
+    mt = __literecord_meta__!(bl)
     mt["objkey"] = objkey
 
     return bl

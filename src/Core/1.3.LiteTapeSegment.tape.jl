@@ -25,7 +25,7 @@
 # - un recorded
 #   - runtime object
 
-# tapebatch interface
+# LiteTapeSegment interface
 # - new/load interface
 #   - newbatch!
 #   - loadbatch!
@@ -42,38 +42,38 @@
 # construct
 # if diskless, it is not persistant
 # also, it can't be reached from parent
-# TapeRoot uses filesys as depot
-function tapebatch(
-        parent::TapeRoot, 
+# LiteTapeLib uses filesys as depot
+function LiteTapeSegment(
+        parent::LiteTapeLib, 
         name::String
     )
     name = replace(name, r"\.jsonl$" => "")
     name = string(name, ".jsonl")
     path = joinpath(parent.path, name)
-    bt = TapeBatch(parent, path, LiteBlobArray{TapeBlob}())
+    bt = LiteTapeSegment(parent, path, LiteRecordArray{LiteTapeRecord}())
     # add extras if required
     return bt
 end
 
-tapebatch(tb::TapeBlob) = tb.parent
+LiteTapeSegment(tb::LiteTapeRecord) = tb.parent
 
 ## .- .- .. . .. . - - -  - . - .. --. .- -..- -
 # MARK: tabe base
 
-# function tape_push!(tb::TapeBatch, bl::TapeBlob)
+# function tape_push!(tb::LiteTapeSegment, bl::LiteTapeRecord)
 #     arr = __depot__(tb)
 #     lbl =  __depot__(bl)
 #     push!(arr, lbl)
 # end
 
-# function tape_getindex(tb::TapeBatch, k, ks...)
+# function tape_getindex(tb::LiteTapeSegment, k, ks...)
 #     arr = __depot__(tb)
 #     lbl = getindex(arr, k, ks...)
-#     bl = TapeBlob(tb, lbl)
+#     bl = LiteTapeRecord(tb, lbl)
 #     return bl
 # end
 
-# function tape_setindex!(tb::TapeBatch, bl::TapeBatch, k, ks...)
+# function tape_setindex!(tb::LiteTapeSegment, bl::LiteTapeSegment, k, ks...)
 #     arr = __depot__(tb)
 #     lbl =  __depot__(bl)
 #     setindex!(arr, lbl, k, ks...)
