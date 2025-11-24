@@ -1,57 +1,63 @@
 # LiteTapes
 
-LiteTapes is a Julia library built on top of **LiteRecords** to manage blob-based data stored on disk in a structured way. It introduces a hierarchical tape design with clear separation between root storage, batched records, and individual record objects. The focus is on handling disk–RAM interactions efficiently while keeping a minimal and explicit interface.
+LiteTapes is a Julia library built on top of **LiteRecords** and implements the **Tara Tapes** specification in Julia.  
+It provides the canonical, append-only, segment-based storage layer used by Tara-compatible tools, including ContextRecorders such as Simuleos.
+
+LiteTapes focuses on a **simple, explicit, and durable** representation of ordered record streams, stored as immutable segments on disk.
 
 ---
 
 ## Overview
 
-LiteTapes organizes data into three core levels:
+LiteTapes organizes storage into three core levels:
 
 1. **LiteTapeLib**  
-   The base of the tape tree. It points to a directory on disk where all batches are stored.
+   Root directory acting as the storage library.  
+   It contains multiple Tape folders and the library meta information.
 
-2. **LiteTapeSegment**  
-   A collection of records stored together in a `.jsonl` file. Each batch represents a single entry point for writing or reading groups of records.
+2. **LiteTape**  
+   A folder inside the library representing an append-only ordered sequence of **segments**.  
+   Each Tape contains a meta segment and a list of immutable data segments.
 
-3. **LiteTapeRecord**  
-   A wrapper over raw `LiteRecord` data, identified by a unique `objkey`. This is the atomic data element.
+3. **LiteTapeSegment**  
+   A single immutable file containing a collection of TaraSON records.  
+   Segments are stored as `.jsonl` files and are never modified once created.
 
-The library reuses interfaces from LiteRecords to access data, extras, and metadata.
+LiteTapes reuses **LiteRecords** as the in-memory representation of each record’s payload.
 
 ---
 
 ## Design Features
 
-### 1. Disk–RAM Interaction
-- LiteTapeLib represents a filesystem location.
-- LiteTapeSegment abstracts batch files stored as `.jsonl`.
-- LiteTapeRecord instances are lightweight “views” of on-disk records.
-- Data is loaded on demand rather than at construction. Reloading is preferred over caching duplicates.
+### 1. Canonical Tape Structure
+- A Tape is a folder containing:
+  - a **meta segment** describing Tape identity and segment list,
+  - an ordered collection of immutable **segment files**.
+- Segment files use `.jsonl` to store TaraSON documents line-by-line.
+- Segments are discovered through the Tape meta, not by scanning the directory.
 
-### 2. Single Entry Points
-- New objects are created via constructors rather than manually.
-- `LiteTapeSegment(parent, name)` creates or references a batch under a root.
-- `LiteTapeRecord(parent, objkey)` generates an individual blob within a batch.
-- `push!` and `commit!` logic (where implemented) ensure consistent disk writes.
+### 2. Append-Only Semantics
+- New data is added only by **creating new segments** at the end of the Tape.
+- Existing segments are **never** modified or deleted.
+- This ensures deterministic, reproducible, content-stable storage.
 
-### 3. Metadata and Identification
-- Records carry a metadata dictionary (`__literecord_meta__`) that includes `objkey`. #OPTIONAL
-- Object IDs are automatically generated via `uuid4()` if not provided.
+### 3. Disk–RAM Interaction
+- Segments are loaded on demand.
+- Payloads stored in LiteRecords follow the TaraSON lite-type rules.
+- No caching assumptions are made; loading policies belong to the implementation.
 
-### 4. Batch File Structure
-- Batch files end with `.jsonl` to standardize naming.
-- Names are cleaned and enforced to ensure consistent paths.
-- Batch are named using the creation time and a id hash
-- The id hash (`__batchmeta__`, `objkey`) most be store on the batch file...
-- A content hash can also be added, signing the last write
-- the masking hash technic can be used.
-- Underlying data is stored in a `LiteRecordArray`.
+### 4. Tape Metadata
+- Each Tape has a canonical meta record describing:
+  - the Tape’s identity,
+  - creation time,
+  - format version,
+  - the ordered list of segment descriptors.
+- Meta is stored as a reserved TaraSON segment (`segment 0`).
 
-### 5. Separation of Responsibilities
-- LiteTapeLib: Stores configuration and parent path.
-- LiteTapeSegment: Manages grouping and file naming.
-- LiteTapeRecord: Encapsulates a single blob’s data and metadata.
+### 5. Record Storage
+- Each line in a segment is a **TaraSON record**, typically represented in memory as a `LiteRecord`.
+- Records are immutable once written to a segment.
+- Writers generate new segments; readers operate over existing ones.
 
 ---
 
@@ -61,19 +67,35 @@ The library reuses interfaces from LiteRecords to access data, extras, and metad
 using LiteTapes
 using UUIDs
 
-# Create or specify a root directory
-rt = LiteTapeLib("/path/to/storage")
+# Create or open a library
+lib = LiteTapeLib("/path/to/storage")
 
-# Create a batch
-batch_id = string(uuid4())
-bt = LiteTapeSegment(rt, batch_id)
+# Create a new tape
+tape = LiteTape(lib, string(uuid4()))
 
-# Create a blob in the batch
-blob = LiteTapeRecord(bt)
-blob["A"] = 1
+# Start a new segment writer
+writer = LiteTapeSegmentWriter(tape)
 
-# Store it in the batch
-push!(bt, blob)
+# Write LiteRecords as TaraSON lines
+rec = LiteRecord(("A" => 1, "B" => "x"))
+write!(writer, rec)
 
-# Write to file
-commit!(bt)
+# Finalize the segment (makes it immutable and updates tape meta)
+close(writer)
+
+# Iterate over all segments and records
+for seg in segments(tape)
+    for record in seg
+        @show record
+    end
+end
+````
+
+---
+
+## Notes
+
+* LiteTapes does **not** define the semantics of the records themselves;
+  it only provides the canonical storage substrate.
+* ContextRecorders (e.g., Simuleos) build higher-level workflows on top of LiteTapes.
+* Tape repacking, compaction, and deduplication can be implemented as separate operations that produce equivalent Tapes without altering the semantics of existing records.
